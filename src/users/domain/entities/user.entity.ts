@@ -1,4 +1,5 @@
-import { ValidationError } from "./../../../shared/domain/errors/domain.errors";
+import { ValidationError } from "../../../shared/domain/errors/domain.errors.ts";
+
 export class User {
   readonly name: string;
   readonly email: string;

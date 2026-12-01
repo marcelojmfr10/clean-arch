@@ -1,4 +1,4 @@
-import type { User } from "./../entities/user.entity";
+import type { User } from "../entities/user.entity.ts";
 
 export interface UserRepository {
   findByEmail(email: string): Promise<User | undefined>;
