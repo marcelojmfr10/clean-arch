@@ -1,5 +1,6 @@
 import express from "express";
 import type { Router } from "express";
+import { errorHandler } from "../http/error-handler.ts";
 
 export function createExpressApp(router: Router) {
   const app = express();
@@ -13,6 +14,8 @@ export function createExpressApp(router: Router) {
       error: "Ruta no encontrada",
     });
   });
+
+  app.use(errorHandler);
 
   return app;
 }
