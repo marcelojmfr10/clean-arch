@@ -13,12 +13,16 @@ export class User {
 
   static create(name: string, email: string): User {
     const cleanName = name.trim();
-    const cleanEmail = email.trim().toLowerCase();
+    const cleanEmail = User.normalizedEmail(email);
 
     if (!cleanName) throw new ValidationError("El nombre es obligatorio");
     if (!cleanEmail.includes("@"))
       throw new ValidationError("El email debe de contener un @");
 
     return new User(cleanName, cleanEmail);
+  }
+
+  static normalizedEmail(email: string) {
+    return email.trim().toLowerCase();
   }
 }
