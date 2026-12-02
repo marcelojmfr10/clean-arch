@@ -5,16 +5,20 @@
   "scripts": {
     "test": "vitest run",
     "test:watch": "vitest",
-    "start": "",
-    "dev": "",
+    "start": "node src/main.ts",
+    "dev": "node --watch src/main.ts",
     "typecheck": ""
   },
   "engines": {
     "node": ">=24"
   },
   "devDependencies": {
+    "@types/express": "^5.0.6",
     "@types/node": "^24.0.0",
     "typescript": "~5.8.2",
     "vitest": "^5.1.2"
+  },
+  "dependencies": {
+    "express": "^5.3.0"
   }
 }
