@@ -33,6 +33,9 @@ export class User {
     if (!cleanEmail.includes("@"))
       throw new ValidationError("El email debe de contener un @");
 
+    if (!userRoles.includes(role))
+      throw new ValidationError(`El role ${role} no es válido`);
+
     return new User({ name: cleanName, email: cleanEmail, role });
   }
 
