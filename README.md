@@ -2,9 +2,11 @@
 
 Backend en TypeScript construido con **arquitectura limpia**. El objetivo es mantener las reglas del negocio independientes de las herramientas: framework HTTP, base de datos o cualquier servicio de terceros son detalles que se pueden cambiar sin tocar el dominio ni los casos de uso.
 
+Expone una API HTTP con **Express 5**, valida la entrada con **Zod** y, por ahora, guarda los datos en memoria.
+
 ## Requisitos
 
-- Node.js >= 24
+- Node.js >= 24 (ejecuta TypeScript directamente, sin paso de compilación)
 - npm
 
 ## Instalación
@@ -17,19 +19,60 @@ npm install
 
 | Script | Qué hace |
 |---|---|
+| `npm start` | Levanta el API (`src/main.ts`) |
+| `npm run dev` | Levanta el API y lo reinicia al detectar cambios |
 | `npm test` | Ejecuta toda la suite una vez |
 | `npm run test:watch` | Ejecuta los tests en modo observación |
-| `npm start` | Pendiente: aún no hay punto de entrada |
-| `npm run dev` | Pendiente |
-| `npm run typecheck` | Pendiente |
+| `npm run typecheck` | Pendiente: aún está vacío |
 
-El proyecto todavía no expone una API: por ahora son dominio, casos de uso y tests.
+El puerto por defecto es `3000`; se cambia con la variable de entorno `PORT`.
+
+## API
+
+| Método | Ruta | Descripción | Respuesta |
+|---|---|---|---|
+| `GET` | `/` | Comprobación de que el API responde | `200` |
+| `POST` | `/users` | Registra un usuario | `201` |
+| `GET` | `/users/:email` | Busca un usuario por email | `200` |
+| `POST` | `/payments` | Crea un pago | `201` |
+| `GET` | `/payments` | Lista todos los pagos | `200` |
+| `GET` | `/payments/:id` | Busca un pago por id | `200` |
+
+Los `POST` exigen `Content-Type: application/json` y un cuerpo de hasta 64 KiB.
+
+```bash
+curl -X POST http://localhost:3000/users \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Ana", "email": "ana@google.com"}'
+
+curl -X POST http://localhost:3000/payments \
+  -H "Content-Type: application/json" \
+  -d '{"reference": "PAY-001", "amount": 150, "customerId": "<uuid-del-cliente>"}'
+```
+
+Los `id` se generan en el servidor como UUID. Un pago nuevo empieza en estado `pending`; un usuario nuevo, con rol `user`.
+
+### Errores
+
+Todas las respuestas de error tienen la forma `{ "error": "<mensaje>" }`. El middleware `error-handler` traduce los errores de dominio a códigos HTTP:
+
+| Error | Código | Ejemplo |
+|---|---|---|
+| `ValidationError` | `400` | Email sin `@`, monto menor o igual a 0 |
+| `NotFoundError` | `404` | Usuario o pago inexistente, ruta desconocida |
+| — | `405` | Método no permitido en la ruta |
+| `ConflictError` | `409` | Email o referencia de pago ya registrados |
+| — | `413` / `415` | Cuerpo demasiado grande / no es JSON |
+| — | `500` | Cualquier error no previsto |
 
 ## Estructura
 
 ```
 src/
+  main.ts                    # punto de entrada: levanta el servidor
+  app.composition.ts         # composition root: arma repositorios, casos de uso y rutas
   users/                     # módulo de usuarios
+  payments/                  # módulo de pagos
     domain/                  # entidades y contratos del negocio
       entities/
       repositories/          # solo interfaces
@@ -37,10 +80,18 @@ src/
       use-cases/             # una acción concreta por archivo
     infrastructure/
       repositories/          # implementaciones concretas
-    presentation/            # entrada de peticiones (pendiente)
+    presentation/
+      controllers/
+      routes/
+      schemas/               # validación de entrada con Zod
+  server/
+    presentation/            # configuración de Express y middlewares HTTP
   shared/                    # código transversal a varios módulos
     domain/
-      errors/
+      errors/                # ValidationError, ConflictError, NotFoundError
+      services/              # interfaces de servicios (IdGenerator)
+    infrastructure/
+      services/              # implementaciones (CryptoIdGenerator)
 tests/                       # espeja el árbol de src/
 ```
 
@@ -52,32 +103,35 @@ Cada carpeta tiene su propio `README.md` explicando qué contiene y por qué exi
 domain  ←  application  ←  infrastructure / presentation
 ```
 
-`domain` no importa nada externo. `application` solo conoce `domain`. Únicamente `infrastructure` y `presentation` tocan herramientas de fuera.
+`domain` no importa nada externo. `application` solo conoce `domain`. Únicamente `infrastructure` y `presentation` tocan herramientas de fuera (Express, Zod, `node:crypto`).
 
 ### Inversión de dependencias
 
-Los contratos se definen en `domain` y se implementan en `infrastructure`. Los casos de uso reciben la abstracción por constructor, nunca la implementación:
+Los contratos se definen en `domain` y se implementan en `infrastructure`. Los casos de uso reciben la abstracción por constructor, nunca la implementación. Todo el armado ocurre en un único lugar, `src/app.composition.ts`:
 
 ```ts
-const repository = new InMemoryUserRepository();   // se arma en el borde
-const registerUser = new RegisterUserUseCase(repository);
+const userRepository = new InMemoryUserRepository();
+const idGenerator = new CryptoIdGenerator();
 
-const user = await registerUser.execute("Ana", "ana@google.com");
+const registerUserUseCase = new RegisterUserUseCase(userRepository, idGenerator);
+const registerUserController = new RegisterUserController(registerUserUseCase);
 ```
 
-Así, pasar de almacenamiento en memoria a una base de datos solo implica escribir otra clase en `infrastructure` que cumpla `UserRepository`.
+Así, pasar de almacenamiento en memoria a una base de datos solo implica escribir otra clase en `infrastructure` que cumpla `UserRepository` o `PaymentRepository` y cambiarla en el composition root.
 
 ## Estado actual
 
-- [x] Entidad `User` inmutable, con validación y normalización en `User.create`
-- [x] Contrato `UserRepository` en el dominio
-- [x] `RegisterUserUseCase`
-- [x] `InMemoryUserRepository`
-- [x] Errores de dominio (`ValidationError`, `ConflictError`)
-- [x] Tests de la entidad y del repositorio en memoria
-- [ ] Tests del caso de uso
-- [ ] Capa de presentación (HTTP)
+- [x] Entidades `User` y `Payment` inmutables, con validación y normalización en `create`
+- [x] Contratos `UserRepository` y `PaymentRepository` en el dominio, con implementaciones en memoria
+- [x] Servicio `IdGenerator` con implementación `CryptoIdGenerator` (UUID)
+- [x] Casos de uso: `RegisterUser`, `FindUserByEmail`, `CreatePayment`, `FindPaymentById`, `FindAllPayments`
+- [x] Errores de dominio (`ValidationError`, `ConflictError`, `NotFoundError`)
+- [x] Capa de presentación HTTP con Express y validación con Zod
+- [x] Tests de entidades, repositorios en memoria, generador de ids y casos de uso
+- [ ] Test de `FindUserByEmailUseCase`
+- [ ] Tests de la capa de presentación (rutas HTTP)
 - [ ] Repositorio con base de datos
+- [ ] Script `typecheck`
 
 ## Convenciones
 
