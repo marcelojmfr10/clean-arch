@@ -8,10 +8,19 @@ import { RegisterUserController } from "./users/presentation/controllers/registe
 import { createUsersRouter } from "./users/presentation/routes/user.routes.ts";
 import { FindUserByEmailUseCase } from "./users/application/use-cases/find-user-by-email.use-case.ts";
 import { FindUserByEmailController } from "./users/presentation/controllers/find-user-by-email.controller.ts";
+import { InMemoryPaymentRepository } from "./payments/infrastructure/repositories/in-memory.payment-repository.ts";
+import { CreatePaymentUseCase } from "./payments/application/use-cases/create-payment.use-case.ts";
+import { FindPaymentByIdUseCase } from "./payments/application/use-cases/find-payment-by-id.use-case.ts";
+import { FindAllPaymentsUseCase } from "./payments/application/use-cases/find-all-payments.use-case.ts";
+import { CreatePaymentController } from "./payments/presentation/controllers/create-payment.controller.ts";
+import { FindPaymentByIdController } from "./payments/presentation/controllers/find-payment-by-id.controller.ts";
+import { FindAllPaymentsController } from "./payments/presentation/controllers/find-all-payments.controller.ts";
+import { createPaymentsRouter } from "./payments/presentation/routes/payment.routes.ts";
 
 export function createApp() {
   // repositorios
   const userRepository = new InMemoryUserRepository();
+  const paymentRepository = new InMemoryPaymentRepository();
 
   // servicios
   const idGenerator = new CryptoIdGenerator();
@@ -22,6 +31,12 @@ export function createApp() {
     idGenerator,
   );
   const findUserByEmailUseCase = new FindUserByEmailUseCase(userRepository);
+  const createPaymentUseCase = new CreatePaymentUseCase(
+    paymentRepository,
+    idGenerator,
+  );
+  const findPaymentByIdUseCase = new FindPaymentByIdUseCase(paymentRepository);
+  const findAllPaymentsUseCase = new FindAllPaymentsUseCase(paymentRepository);
 
   // controllers
   const registerUserController = new RegisterUserController(
@@ -32,6 +47,16 @@ export function createApp() {
     findUserByEmailUseCase,
   );
 
+  const createPaymentController = new CreatePaymentController(
+    createPaymentUseCase,
+  );
+  const findPaymentByIdController = new FindPaymentByIdController(
+    findPaymentByIdUseCase,
+  );
+  const findAllPaymentsController = new FindAllPaymentsController(
+    findAllPaymentsUseCase,
+  );
+
   // rutas de la app
   const router = Router();
 
@@ -39,6 +64,14 @@ export function createApp() {
   router.use(
     "/users",
     createUsersRouter(registerUserController, findUserByEmailController),
+  );
+  router.use(
+    "/payments",
+    createPaymentsRouter(
+      createPaymentController,
+      findPaymentByIdController,
+      findAllPaymentsController,
+    ),
   );
 
   return createExpressApp(router);
