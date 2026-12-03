@@ -24,6 +24,9 @@ src/
   shared/                    # código transversal a varios módulos
     domain/
       errors/
+      services/              # interfaces de servicios (ej. IdGenerator)
+    infrastructure/
+      services/              # implementaciones (ej. CryptoIdGenerator)
 tests/                       # espeja exactamente el árbol de src/
   <modulo>/<capa>/<carpeta>/<archivo>.test.ts
 ```
@@ -83,6 +86,8 @@ Todo en minúsculas. Segmentos separados por `.`; el último segmento antes de `
 | Interfaz de repositorio | `<entidad>.repository.ts` | `user.repository.ts` |
 | Caso de uso | `<accion>.use-case.ts` | `register-user.use-case.ts` |
 | Implementación de repositorio | `<tecnologia>.<entidad>-repository.ts` | `in-memory.user-repository.ts` |
+| Interfaz de servicio | `<entidad>.<rol>.ts` | `id.generator.ts` |
+| Implementación de servicio | `<tecnologia>.<entidad>-<rol>.ts` | `crypto.id-generator.ts` |
 | Errores | `<grupo>.errors.ts` | `domain.errors.ts` |
 | Test | `<mismo nombre>.test.ts` | `user.entity.test.ts` |
 
