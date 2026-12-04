@@ -2,17 +2,23 @@
 
 Backend en TypeScript con **arquitectura limpia**. Este archivo describe las convenciones **que ya existen en el repositorio**. Antes de crear cualquier archivo nuevo, busca un archivo hermano del mismo tipo y cópiale la forma: nombre, ubicación, estilo de import y estructura de la clase.
 
+Para crear módulos, agregar piezas o auditar el código, usa la skill local **`clean-architecture`** (`.claude/skills/clean-architecture/`), que tiene plantillas de cada tipo de archivo, el propósito de cada carpeta y un checklist de auditoría.
+
 ## Stack
 
-- Node >= 24, ESM (`"type": "module"`), TypeScript 5.8 en modo `strict` con `noEmit`.
+- Node >= 24 (ejecuta TypeScript directamente, sin compilar), ESM (`"type": "module"`), TypeScript 5.8 en modo `strict` con `noEmit`.
+- API HTTP con **Express 5**; validación de entrada con **Zod**. Ambos se usan solo en `presentation`.
 - Tests con **Vitest** (`npm test`, `npm run test:watch`).
-- Sin framework HTTP ni base de datos todavía. `start`, `dev` y `typecheck` están vacíos en `package.json`.
+- Sin base de datos todavía: los repositorios son en memoria.
+- Scripts: `npm start` (`node src/main.ts`), `npm run dev` (con `--watch`). `typecheck` sigue vacío en `package.json`.
 
 ## Estructura de carpetas
 
 ```
 src/
-  <modulo>/                  # ej. users (plural)
+  main.ts                    # punto de entrada: solo levanta el servidor (PORT, por defecto 3000)
+  app.composition.ts         # composition root: único lugar donde se hace new de implementaciones
+  <modulo>/                  # ej. users, payments (plural)
     domain/
       entities/
       repositories/          # SOLO interfaces
@@ -21,6 +27,14 @@ src/
     infrastructure/
       repositories/          # implementaciones concretas
     presentation/
+      controllers/           # uno por caso de uso
+      routes/                # router del módulo
+      schemas/               # validación de entrada con Zod
+  server/                    # infraestructura HTTP común a todos los módulos
+    presentation/
+      config/                # creación de la app Express
+      http/                  # middlewares: error-handler, require-json, validate-body
+      routes/                # rutas que no son de ningún módulo (GET /)
   shared/                    # código transversal a varios módulos
     domain/
       errors/
@@ -33,9 +47,10 @@ tests/                       # espeja exactamente el árbol de src/
 
 Reglas de ubicación:
 
-- Un **módulo** por contexto de negocio (`users`), en plural, y dentro siempre las cuatro capas: `domain`, `application`, `infrastructure`, `presentation`.
-- Las subcarpetas de cada capa van en plural (`entities`, `repositories`, `use-cases`, `errors`).
+- Un **módulo** por contexto de negocio (`users`, `payments`), en plural, y dentro siempre las cuatro capas: `domain`, `application`, `infrastructure`, `presentation`.
+- Las subcarpetas de cada capa van en plural (`entities`, `repositories`, `use-cases`, `controllers`, `routes`, `schemas`, `errors`, `services`).
 - Lo que sirve a más de un módulo vive en `src/shared/<capa>/...`, nunca en un módulo concreto.
+- Lo que configura el servidor HTTP o sirve a todas las rutas (middlewares, traducción de errores) vive en `src/server/presentation/...`.
 - **Cada carpeta lleva su `README.md`** corto, en español, explicando qué contiene y por qué existe. Si creas una carpeta nueva, crea también su README con ese mismo tono.
 
 ## La regla de dependencias
@@ -44,37 +59,59 @@ Reglas de ubicación:
 domain  ←  application  ←  infrastructure / presentation
 ```
 
-- `domain` **no importa nada** fuera de `domain`. Ni Express, ni driver de base de datos, ni librerías de terceros.
-- `application` importa solo de `domain` (entidades e interfaces de repositorio).
+- `domain` **no importa nada** fuera de `domain` (incluido `src/shared/domain`). Ni Express, ni Zod, ni `node:*`, ni driver de base de datos.
+- `application` importa solo de `domain` (entidades, interfaces de repositorio y de servicio, errores).
 - `infrastructure` y `presentation` son las únicas capas que conocen herramientas externas.
-- Nunca importes de `infrastructure` desde `domain` o `application`. Si un caso de uso "necesita" algo concreto, lo que falta es una interfaz en `domain`.
+- Nunca importes de `infrastructure` o `presentation` desde `domain` o `application`. Si un caso de uso "necesita" algo concreto, lo que falta es una interfaz en `domain`.
 
 ## Inversión de dependencias (obligatorio)
 
-Cada vez que crees un caso de uso o un repositorio:
+Cada vez que crees un caso de uso, un repositorio o un servicio:
 
-1. **La abstracción se define en `domain`.** La interfaz del repositorio vive en `src/<modulo>/domain/repositories/<entidad>.repository.ts` y se escribe en términos del negocio (`findByEmail`, `save`), no de la herramienta (`query`, `insertOne`).
+1. **La abstracción se define en `domain`.** La interfaz del repositorio vive en `src/<modulo>/domain/repositories/<entidad>.repository.ts` y se escribe en términos del negocio (`findByEmail`, `findByReference`, `save`), no de la herramienta (`query`, `insertOne`). Las interfaces de servicios compartidos viven en `src/shared/domain/services/`.
 2. **La implementación vive en `infrastructure`** y declara `implements <Interfaz>`.
 3. **El caso de uso depende de la interfaz, nunca de la implementación**, y la recibe por constructor:
 
 ```ts
+import { ConflictError } from "../../../shared/domain/errors/domain.errors.ts";
+import type { IdGenerator } from "../../../shared/domain/services/id.generator.ts";
+import {
+  User,
+  type CreateUserData,
+} from "../../domain/entities/user.entity.ts";
 import type { UserRepository } from "../../domain/repositories/user.repository.ts";
 
 export class RegisterUserUseCase {
   private readonly repository: UserRepository;
+  private readonly idGenerator: IdGenerator;
 
-  constructor(repository: UserRepository) {
+  constructor(repository: UserRepository, idGenerator: IdGenerator) {
     this.repository = repository;
+    this.idGenerator = idGenerator;
   }
 
-  async execute(name: string, email: string): Promise<User> { /* ... */ }
+  async execute(input: Omit<CreateUserData, "id">): Promise<User> {
+    const user = User.create({ ...input, id: this.idGenerator.generate() });
+
+    if (await this.repository.findByEmail(user.email)) {
+      throw new ConflictError("El email ya está registrado");
+    }
+
+    await this.repository.save(user);
+
+    return user;
+  }
 }
 ```
 
-4. **Nunca instancies una implementación dentro de un caso de uso** (`new InMemoryUserRepository()` dentro de `execute` está prohibido). El armado de dependencias se hace en el borde (`presentation` / composition root) o en el test.
+4. **Nunca instancies una implementación dentro de un caso de uso, controller o router** (`new InMemoryUserRepository()` dentro de `execute` está prohibido). El armado de dependencias se hace **solo** en `src/app.composition.ts` o en los tests.
 5. La interfaz se importa con `import type`; así no queda ninguna dependencia en tiempo de ejecución desde `application` hacia fuera.
 
-Esto es lo que permite cambiar memoria → base de datos sin tocar `domain` ni `application`.
+Esto es lo que permite cambiar memoria → base de datos sin tocar `domain` ni `application`: se escribe otra clase en `infrastructure` y se cambia una línea del composition root.
+
+## Composition root
+
+`src/app.composition.ts` exporta `createApp()`, que instancia en este orden, con un comentario por sección: `// repositorios` → `// servicios` → `// casos de uso` → `// controllers` → `// rutas de la app`. Monta cada módulo con `router.use("/<modulo>", create<Modulo>Router(...))` y devuelve `createExpressApp(router)`. Los servicios compartidos (`idGenerator`) se instancian una vez y se reutilizan. `src/main.ts` solo llama a `createApp().listen(...)`.
 
 ## Convención de nombres de archivo
 
@@ -88,39 +125,70 @@ Todo en minúsculas. Segmentos separados por `.`; el último segmento antes de `
 | Implementación de repositorio | `<tecnologia>.<entidad>-repository.ts` | `in-memory.user-repository.ts` |
 | Interfaz de servicio | `<entidad>.<rol>.ts` | `id.generator.ts` |
 | Implementación de servicio | `<tecnologia>.<entidad>-<rol>.ts` | `crypto.id-generator.ts` |
+| Controller | `<accion>.controller.ts` (misma acción que su caso de uso) | `register-user.controller.ts` |
+| Rutas de un módulo | `<entidad>.routes.ts` | `user.routes.ts` |
+| Schema de entrada | `<accion>.schema.ts` | `register-user.schema.ts` |
+| Configuración del servidor | `<herramienta>.config.ts` | `express.config.ts` |
+| Middleware HTTP | `<accion>.ts` | `validate-body.ts`, `require-json.ts`, `error-handler.ts` |
+| Rutas sin módulo | `<grupo>.routes.ts` | `public.routes.ts` |
 | Errores | `<grupo>.errors.ts` | `domain.errors.ts` |
 | Test | `<mismo nombre>.test.ts` | `user.entity.test.ts` |
 
-Las clases van en `PascalCase` y corresponden al archivo: `User`, `UserRepository`, `RegisterUserUseCase`, `InMemoryUserRepository`.
-
-Para `presentation`, que aún está vacía, sigue el mismo patrón (`<recurso>.controller.ts`, `<recurso>.routes.ts`) en lugar de inventar otro formato.
+Las clases van en `PascalCase` y corresponden al archivo: `User`, `UserRepository`, `RegisterUserUseCase`, `InMemoryUserRepository`, `RegisterUserController`. Funciones y constantes exportadas en `camelCase`: `createUsersRouter`, `registerUserSchema` (con su tipo `RegisterUserInput`), `createExpressApp`, `validateBody`.
 
 ## Convención de imports
 
 - Rutas **relativas** con **extensión `.ts` explícita** (`allowImportingTsExtensions`). No hay alias de path.
-- `verbatimModuleSyntax` está activo: usa `import type` para todo lo que solo se use como tipo (interfaces, entidades usadas únicamente como tipo) y `import` normal cuando necesitas el valor en runtime (`User.create(...)`).
+- `verbatimModuleSyntax` está activo: usa `import type` para todo lo que solo se use como tipo (interfaces, entidades usadas únicamente como tipo, casos de uso dentro de controllers, controllers dentro de routes, tipos `*Input`) y `import` normal cuando necesitas el valor en runtime (`User.create(...)`). En un mismo import se puede mezclar: `import { User, type CreateUserData } from "..."`.
 - Sin `index.ts` de barril: se importa directo del archivo.
 
 ## Patrones de código
 
-**Entidades** — constructor privado + factory estático `create`, campos `readonly`, validación y normalización dentro de `create`, y `Object.freeze(this)` para que sean inmutables:
+**Entidades** — constructor privado que recibe un objeto, factory estático `create(input: Create<Entidad>Data)`, campos `readonly`, normalización y validación dentro de `create` lanzando `ValidationError`, y `Object.freeze(this)` para que sean inmutables. Los valores permitidos se declaran con `as const` y un tipo union derivado. Los normalizadores reutilizables son métodos estáticos (`User.normalizedEmail`, `Payment.normalizedId`):
 
 ```ts
+const userRoles = ["user", "admin", "sales"] as const;
+export type UserRole = (typeof userRoles)[number];
+
+export interface CreateUserData {
+  id: string;
+  name: string;
+  email: string;
+  role?: UserRole;
+}
+
 export class User {
+  readonly id: string;
   readonly name: string;
   readonly email: string;
+  readonly role: UserRole;
 
-  private constructor(name: string, email: string) { /* ... */ Object.freeze(this); }
+  private constructor(user: { id: string; name: string; email: string; role: UserRole }) {
+    // asignar cada campo
+    Object.freeze(this);
+  }
 
-  static create(name: string, email: string): User {
-    // trim / toLowerCase, y luego lanzar ValidationError si algo no cumple
+  static create(input: CreateUserData): User {
+    // trim / toLowerCase, valores por defecto, y lanzar ValidationError si algo no cumple
+  }
+
+  static normalizedEmail(email: string) {
+    return email.trim().toLowerCase();
   }
 }
 ```
 
-**Casos de uso** — una clase por acción, un único método público `execute`, siempre `async`, que devuelve la entidad o `void`. Reúne los pasos; no contiene reglas de negocio que correspondan a la entidad.
+**Repositorios** — la interfaz devuelve `Promise<Entidad | undefined>` cuando no encuentra (sin lanzar). La implementación en memoria guarda en un `Map` de instancia (sin estado global) y protege la unicidad con `ConflictError`.
 
-**Errores** — clases propias en `src/shared/domain/errors/domain.errors.ts` (`ValidationError`, `ConflictError`), que extienden `Error`. Se lanzan desde `domain` y `application`; la traducción a respuesta HTTP es responsabilidad de `presentation`. No uses errores de librerías de terceros en las capas internas.
+**Casos de uso** — una clase por acción, un único método público `execute`, siempre `async`, que devuelve la entidad, una lista o `void`. La entrada se tipa derivando de `Create<Entidad>Data` (`Pick` / `Omit`). Primero crea la entidad (o normaliza la clave con su helper estático) y luego consulta el repositorio. Reúne los pasos; no contiene reglas de negocio que correspondan a la entidad. "No encontrado" se lanza como `NotFoundError`.
+
+**Controllers** — uno por caso de uso. Reciben el caso de uso por constructor (`import type`) y exponen `async handle(...)`. No conocen `request`/`response` ni códigos HTTP: reciben datos ya validados y los pasan explícitamente al caso de uso.
+
+**Schemas** — `z.object({...}, { error: "El cuerpo debe de ser un JSON" })` con mensajes en español, y `export type <Accion>Input = z.infer<typeof <accion>Schema>`. Validan **tipo y forma**; las reglas de significado (monto > 0, UUID válido) viven en la entidad.
+
+**Routes** — función fábrica `create<Modulo>Router(...controllers)` que devuelve un `Router`. Los `POST` usan `requireJson`, `json({ limit: "64kb" })` y `validateBody(schema)`. Responden `201` al crear y `200` al consultar, y cierran con `router.all("/")` → `405` con cabecera `Allow`. No llevan `try/catch`: Express 5 propaga los errores de handlers `async` al `errorHandler`.
+
+**Errores** — clases propias en `src/shared/domain/errors/domain.errors.ts` (`ValidationError`, `ConflictError`, `NotFoundError`), que extienden `Error`. Se lanzan desde `domain` y `application`. La traducción a HTTP ocurre **solo** en `src/server/presentation/http/error-handler.ts`: `ValidationError → 400`, `NotFoundError → 404`, `ConflictError → 409`, cuerpo JSON inválido `400`, cuerpo grande `413`, codificación no soportada `415`, resto `500`. Toda respuesta de error tiene la forma `{ "error": "<mensaje>" }`. Si agregas un error nuevo, mapéalo también ahí. No uses errores de librerías de terceros en las capas internas.
 
 **`erasableSyntaxOnly: true`** — importante: **no se pueden usar parameter properties** (`constructor(private readonly repo: X)`), ni `enum`, ni `namespace`. Declara el campo y asígnalo en el cuerpo del constructor, como hace `RegisterUserUseCase`. Para conjuntos de valores usa `as const` o unions de literales.
 
@@ -131,7 +199,8 @@ export class User {
 - Los nombres de los tests se escriben **en español**, describiendo el comportamiento ("rechaza el correo sin @", "no comparte estado entre instancias").
 - Código asíncrono con `await expect(...).resolves` / `.rejects.toThrow(new ConflictError("..."))`.
 - `beforeEach` para reconstruir el sujeto cuando tiene estado.
-- Los casos de uso se prueban inyectando una implementación de `infrastructure` (o un doble que cumpla la interfaz), nunca tocando la implementación real desde dentro.
+- Los casos de uso se prueban inyectando una implementación de `infrastructure` (o un doble que cumpla la interfaz, como `createRepositorySpy()` con `vi.fn` o `createIdGeneratorStub(...ids)`), nunca con `vi.mock` ni tocando la implementación real desde dentro.
+- Como mínimo llevan test cada entidad, cada repositorio, cada servicio de infraestructura y cada caso de uso.
 
 ## Idioma
 
@@ -141,7 +210,8 @@ Identificadores, nombres de carpeta y de archivo **en inglés**. Mensajes de err
 
 1. ¿El archivo está en la capa correcta y respeta la regla de dependencias?
 2. ¿El nombre sigue el patrón de la tabla y la clase coincide?
-3. ¿Las dependencias entran por constructor y como interfaz de `domain`?
+3. ¿Las dependencias entran por constructor y como interfaz de `domain`, y solo se instancian en `app.composition.ts`?
 4. ¿Los imports llevan `.ts` y usan `import type` donde toca?
 5. ¿Creaste el `README.md` si agregaste una carpeta?
 6. ¿Hay test en `tests/` espejando la ruta, y pasa `npm test`?
+7. Si agregaste un endpoint, ¿actualizaste la tabla **API** del `README.md` raíz?
