@@ -2,7 +2,7 @@
 
 Backend en TypeScript construido con **arquitectura limpia**. El objetivo es mantener las reglas del negocio independientes de las herramientas: framework HTTP, base de datos o cualquier servicio de terceros son detalles que se pueden cambiar sin tocar el dominio ni los casos de uso.
 
-Expone una API HTTP con **Express 5**, valida la entrada con **Zod** y, por ahora, guarda los datos en memoria.
+Expone una API HTTP con **Express 5**, valida la entrada con **Zod** y guarda los datos en **SQLite** (`data/clean-database.db`, una sola base compartida por usuarios, pagos y productos).
 
 ## Requisitos
 
@@ -130,15 +130,15 @@ Así, pasar de almacenamiento en memoria a una base de datos solo implica escrib
 ## Estado actual
 
 - [x] Entidades `User`, `Payment` y `Product` inmutables, con validación y normalización en `create`
-- [x] Contratos `UserRepository`, `PaymentRepository` y `ProductRepository` en el dominio, con implementaciones en memoria
+- [x] Contratos `UserRepository`, `PaymentRepository` y `ProductRepository` en el dominio, con implementaciones en memoria y en SQLite
 - [x] Servicio `IdGenerator` con implementación `CryptoIdGenerator` (UUID)
 - [x] Casos de uso: `RegisterUser`, `FindUserByEmail`, `CreatePayment`, `FindPaymentById`, `FindAllPayments`, `CreateProduct`, `FindProductById`, `FindAllProducts`
 - [x] Errores de dominio (`ValidationError`, `ConflictError`, `NotFoundError`)
 - [x] Capa de presentación HTTP con Express y validación con Zod
-- [x] Tests de entidades, repositorios en memoria, generador de ids y casos de uso
+- [x] Tests de entidades, repositorios en memoria y SQLite, generador de ids y casos de uso
 - [ ] Test de `FindUserByEmailUseCase`
 - [ ] Tests de la capa de presentación (rutas HTTP)
-- [ ] Repositorio con base de datos
+- [x] Repositorios con base de datos (SQLite) para usuarios, pagos y productos
 - [ ] Script `typecheck`
 
 ## Convenciones

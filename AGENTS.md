@@ -9,7 +9,7 @@ Para crear módulos, agregar piezas o auditar el código, usa la skill local **`
 - Node >= 24 (ejecuta TypeScript directamente, sin compilar), ESM (`"type": "module"`), TypeScript 5.8 en modo `strict` con `noEmit`.
 - API HTTP con **Express 5**; validación de entrada con **Zod**. Ambos se usan solo en `presentation`.
 - Tests con **Vitest** (`npm test`, `npm run test:watch`).
-- Sin base de datos todavía: los repositorios son en memoria.
+- Persistencia: usuarios, pagos y productos se guardan en **SQLite** con `better-sqlite3` (archivo `data/clean-database.db`, ignorado en git), cada uno en su tabla. Hay una sola conexión `Database`, creada en `app.composition.ts` e inyectada por constructor a los tres repositorios `Sqlite*`; las versiones en memoria se conservan para pruebas; en los tests se usa `new Database(":memory:")`.
 - Scripts: `npm start` (`node src/main.ts`), `npm run dev` (con `--watch`). `typecheck` sigue vacío en `package.json`.
 
 ## Estructura de carpetas

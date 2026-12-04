@@ -1,14 +1,16 @@
+import { mkdirSync } from "node:fs";
+import Database from "better-sqlite3";
 import { Router } from "express";
 import { createExpressApp } from "./server/presentation/config/express.config.ts";
 import { createPublicRouter } from "./server/presentation/routes/public.routes.ts";
 import { CryptoIdGenerator } from "./shared/infrastructure/services/crypto.id-generator.ts";
-import { InMemoryUserRepository } from "./users/infrastructure/repositories/in-memory.user-repository.ts";
+import { SqliteUserRepository } from "./users/infrastructure/repositories/sqlite.user-repository.ts";
 import { RegisterUserUseCase } from "./users/application/use-cases/register-user.use-case.ts";
 import { RegisterUserController } from "./users/presentation/controllers/register-user.controller.ts";
 import { createUsersRouter } from "./users/presentation/routes/user.routes.ts";
 import { FindUserByEmailUseCase } from "./users/application/use-cases/find-user-by-email.use-case.ts";
 import { FindUserByEmailController } from "./users/presentation/controllers/find-user-by-email.controller.ts";
-import { InMemoryPaymentRepository } from "./payments/infrastructure/repositories/in-memory.payment-repository.ts";
+import { SqlitePaymentRepository } from "./payments/infrastructure/repositories/sqlite.payment-repository.ts";
 import { CreatePaymentUseCase } from "./payments/application/use-cases/create-payment.use-case.ts";
 import { FindPaymentByIdUseCase } from "./payments/application/use-cases/find-payment-by-id.use-case.ts";
 import { FindAllPaymentsUseCase } from "./payments/application/use-cases/find-all-payments.use-case.ts";
@@ -16,7 +18,7 @@ import { CreatePaymentController } from "./payments/presentation/controllers/cre
 import { FindPaymentByIdController } from "./payments/presentation/controllers/find-payment-by-id.controller.ts";
 import { FindAllPaymentsController } from "./payments/presentation/controllers/find-all-payments.controller.ts";
 import { createPaymentsRouter } from "./payments/presentation/routes/payment.routes.ts";
-import { InMemoryProductRepository } from "./products/infrastructure/repositories/in-memory.product-repository.ts";
+import { SqliteProductRepository } from "./products/infrastructure/repositories/sqlite.product-repository.ts";
 import { CreateProductUseCase } from "./products/application/use-cases/create-product.use-case.ts";
 import { FindProductByIdUseCase } from "./products/application/use-cases/find-product-by-id.use-case.ts";
 import { FindAllProductsUseCase } from "./products/application/use-cases/find-all-products.use-case.ts";
@@ -27,9 +29,11 @@ import { createProductsRouter } from "./products/presentation/routes/product.rou
 
 export function createApp() {
   // repositorios
-  const userRepository = new InMemoryUserRepository();
-  const paymentRepository = new InMemoryPaymentRepository();
-  const productRepository = new InMemoryProductRepository();
+  mkdirSync("data", { recursive: true });
+  const database = new Database("data/clean-database.db");
+  const userRepository = new SqliteUserRepository(database);
+  const paymentRepository = new SqlitePaymentRepository(database);
+  const productRepository = new SqliteProductRepository(database);
 
   // servicios
   const idGenerator = new CryptoIdGenerator();
