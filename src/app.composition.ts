@@ -1,8 +1,10 @@
+import { mkdirSync } from "node:fs";
+import Database from "better-sqlite3";
 import { Router } from "express";
 import { createExpressApp } from "./server/presentation/config/express.config.ts";
 import { createPublicRouter } from "./server/presentation/routes/public.routes.ts";
 import { CryptoIdGenerator } from "./shared/infrastructure/services/crypto.id-generator.ts";
-import { InMemoryUserRepository } from "./users/infrastructure/repositories/in-memory.user-repository.ts";
+import { SqliteUserRepository } from "./users/infrastructure/repositories/sqlite.user-repository.ts";
 import { RegisterUserUseCase } from "./users/application/use-cases/register-user.use-case.ts";
 import { RegisterUserController } from "./users/presentation/controllers/register-user.controller.ts";
 import { createUsersRouter } from "./users/presentation/routes/user.routes.ts";
@@ -27,7 +29,10 @@ import { createProductsRouter } from "./products/presentation/routes/product.rou
 
 export function createApp() {
   // repositorios
-  const userRepository = new InMemoryUserRepository();
+  mkdirSync("data", { recursive: true });
+  const userRepository = new SqliteUserRepository(
+    new Database("data/clean-database.db"),
+  );
   const paymentRepository = new InMemoryPaymentRepository();
   const productRepository = new InMemoryProductRepository();
 
