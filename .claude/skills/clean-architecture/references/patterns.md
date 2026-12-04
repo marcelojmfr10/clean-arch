@@ -378,49 +378,61 @@ Cualquier cosa no determinista o externa (ids, fecha actual si se necesita contr
 
 **No asumas que existe `src/app.composition.ts`.** Detecta el composition root del proyecto (Paso 0 de `SKILL.md`); si no hay uno, pregunta al usuario dónde se arman las dependencias. Una vez localizado, agrega cada pieza nueva en su sección y en este orden: repositorios → servicios → casos de uso → (backend: controllers → rutas). Para frontend, ver el ejemplo de `createDependencies` en [frontend.md](frontend.md).
 
-Ejemplo del backend de referencia (`src/app.composition.ts`):
+Si el proyecto tiene composiciones por módulo (`src/<modulo>/<modulo>.composition.ts`, como el backend de referencia), las piezas de un módulo se cablean **ahí**, no en el root. El root solo crea lo compartido y monta cada módulo.
+
+Ejemplo del backend de referencia. `src/app.composition.ts`:
 
 ```ts
 export function createApp() {
-  // repositorios
-  const paymentRepository = new InMemoryPaymentRepository();
+  // infraestructura compartida
+  mkdirSync("data", { recursive: true });
+  const database = new Database("data/clean-database.db");
 
   // servicios
   const idGenerator = new CryptoIdGenerator();
+
+  // rutas de la app
+  const router = Router();
+
+  router.use("/", createPublicRouter());
+  router.use("/payments", createPaymentsModule({ database, idGenerator }));
+
+  return createExpressApp(router);
+}
+```
+
+`src/payments/payments.composition.ts`:
+
+```ts
+export interface PaymentsModuleDependencies {
+  database: Database.Database;
+  idGenerator: IdGenerator;
+}
+
+export function createPaymentsModule({
+  database,
+  idGenerator,
+}: PaymentsModuleDependencies): Router {
+  // repositorios
+  const paymentRepository = new SqlitePaymentRepository(database);
 
   // casos de uso
   const createPaymentUseCase = new CreatePaymentUseCase(
     paymentRepository,
     idGenerator,
   );
-  const findPaymentByIdUseCase = new FindPaymentByIdUseCase(paymentRepository);
   const findAllPaymentsUseCase = new FindAllPaymentsUseCase(paymentRepository);
 
   // controllers
   const createPaymentController = new CreatePaymentController(
     createPaymentUseCase,
   );
-  const findPaymentByIdController = new FindPaymentByIdController(
-    findPaymentByIdUseCase,
-  );
   const findAllPaymentsController = new FindAllPaymentsController(
     findAllPaymentsUseCase,
   );
 
-  // rutas de la app
-  const router = Router();
-
-  router.use("/", createPublicRouter());
-  router.use(
-    "/payments",
-    createPaymentsRouter(
-      createPaymentController,
-      findPaymentByIdController,
-      findAllPaymentsController,
-    ),
-  );
-
-  return createExpressApp(router);
+  // rutas del módulo
+  return createPaymentsRouter(createPaymentController, findAllPaymentsController);
 }
 ```
 

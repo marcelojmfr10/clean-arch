@@ -9,7 +9,7 @@ Para crear módulos, agregar piezas o auditar el código, usa la skill local **`
 - Node >= 24 (ejecuta TypeScript directamente, sin compilar), ESM (`"type": "module"`), TypeScript 5.8 en modo `strict` con `noEmit`.
 - API HTTP con **Express 5**; validación de entrada con **Zod**. Ambos se usan solo en `presentation`.
 - Tests con **Vitest** (`npm test`, `npm run test:watch`).
-- Persistencia: usuarios, pagos y productos se guardan en **SQLite** con `better-sqlite3` (archivo `data/clean-database.db`, ignorado en git), cada uno en su tabla. Hay una sola conexión `Database`, creada en `app.composition.ts` e inyectada por constructor a los tres repositorios `Sqlite*`; las versiones en memoria se conservan para pruebas; en los tests se usa `new Database(":memory:")`.
+- Persistencia: usuarios, pagos y productos se guardan en **SQLite** con `better-sqlite3` (archivo `data/clean-database.db`, ignorado en git), cada uno en su tabla. Hay una sola conexión `Database`, creada en `app.composition.ts` y pasada a la composición de cada módulo, que la inyecta por constructor a su repositorio `Sqlite*`; las versiones en memoria se conservan para pruebas; en los tests se usa `new Database(":memory:")`.
 - Scripts: `npm start` (`node src/main.ts`), `npm run dev` (con `--watch`). `typecheck` sigue vacío en `package.json`.
 
 ## Estructura de carpetas
@@ -17,8 +17,9 @@ Para crear módulos, agregar piezas o auditar el código, usa la skill local **`
 ```
 src/
   main.ts                    # punto de entrada: solo levanta el servidor (PORT, por defecto 3000)
-  app.composition.ts         # composition root: único lugar donde se hace new de implementaciones
+  app.composition.ts         # composition root: crea lo compartido (Database, idGenerator) y monta los módulos
   <modulo>/                  # ej. users, payments (plural)
+    <modulo>.composition.ts  # arma las piezas del módulo y devuelve su Router
     domain/
       entities/
       repositories/          # SOLO interfaces
@@ -104,14 +105,19 @@ export class RegisterUserUseCase {
 }
 ```
 
-4. **Nunca instancies una implementación dentro de un caso de uso, controller o router** (`new InMemoryUserRepository()` dentro de `execute` está prohibido). El armado de dependencias se hace **solo** en `src/app.composition.ts` o en los tests.
+4. **Nunca instancies una implementación dentro de un caso de uso, controller o router** (`new InMemoryUserRepository()` dentro de `execute` está prohibido). El armado de dependencias se hace **solo** en archivos `*.composition.ts` (`src/app.composition.ts` y `src/<modulo>/<modulo>.composition.ts`) o en los tests.
 5. La interfaz se importa con `import type`; así no queda ninguna dependencia en tiempo de ejecución desde `application` hacia fuera.
 
-Esto es lo que permite cambiar memoria → base de datos sin tocar `domain` ni `application`: se escribe otra clase en `infrastructure` y se cambia una línea del composition root.
+Esto es lo que permite cambiar memoria → base de datos sin tocar `domain` ni `application`: se escribe otra clase en `infrastructure` y se cambia una línea de `<modulo>.composition.ts`.
 
 ## Composition root
 
-`src/app.composition.ts` exporta `createApp()`, que instancia en este orden, con un comentario por sección: `// repositorios` → `// servicios` → `// casos de uso` → `// controllers` → `// rutas de la app`. Monta cada módulo con `router.use("/<modulo>", create<Modulo>Router(...))` y devuelve `createExpressApp(router)`. Los servicios compartidos (`idGenerator`) se instancian una vez y se reutilizan. `src/main.ts` solo llama a `createApp().listen(...)`.
+El armado está repartido en dos niveles, para que el archivo raíz no crezca con cada caso de uso:
+
+- **`src/app.composition.ts`** exporta `createApp()`. Solo crea lo compartido entre módulos, con un comentario por sección: `// infraestructura compartida` (la conexión `Database`) → `// servicios` (`idGenerator`, una sola instancia reutilizada) → `// rutas de la app`. Monta cada módulo con `router.use("/<modulo>", create<Modulo>Module({ database, idGenerator }))` y devuelve `createExpressApp(router)`.
+- **`src/<modulo>/<modulo>.composition.ts`** exporta `create<Modulo>Module(deps: <Modulo>ModuleDependencies): Router`. Recibe lo compartido como objeto (tipado con interfaces de `domain` cuando existen, p. ej. `IdGenerator`) e instancia, en este orden y con un comentario por sección: `// repositorios` → `// casos de uso` → `// controllers` → `// rutas del módulo`, devolviendo `create<Modulo>Router(...)`.
+
+Agregar un caso de uso toca solo la composición de su módulo; agregar un módulo nuevo es un import y un `router.use(...)` en `app.composition.ts`. `src/main.ts` solo llama a `createApp().listen(...)`.
 
 ## Convención de nombres de archivo
 
@@ -127,6 +133,7 @@ Todo en minúsculas. Segmentos separados por `.`; el último segmento antes de `
 | Implementación de servicio | `<tecnologia>.<entidad>-<rol>.ts` | `crypto.id-generator.ts` |
 | Controller | `<accion>.controller.ts` (misma acción que su caso de uso) | `register-user.controller.ts` |
 | Rutas de un módulo | `<entidad>.routes.ts` | `user.routes.ts` |
+| Composición de un módulo | `<modulo>.composition.ts` (en la raíz del módulo) | `users.composition.ts` |
 | Schema de entrada | `<accion>.schema.ts` | `register-user.schema.ts` |
 | Configuración del servidor | `<herramienta>.config.ts` | `express.config.ts` |
 | Middleware HTTP | `<accion>.ts` | `validate-body.ts`, `require-json.ts`, `error-handler.ts` |
@@ -134,7 +141,7 @@ Todo en minúsculas. Segmentos separados por `.`; el último segmento antes de `
 | Errores | `<grupo>.errors.ts` | `domain.errors.ts` |
 | Test | `<mismo nombre>.test.ts` | `user.entity.test.ts` |
 
-Las clases van en `PascalCase` y corresponden al archivo: `User`, `UserRepository`, `RegisterUserUseCase`, `InMemoryUserRepository`, `RegisterUserController`. Funciones y constantes exportadas en `camelCase`: `createUsersRouter`, `registerUserSchema` (con su tipo `RegisterUserInput`), `createExpressApp`, `validateBody`.
+Las clases van en `PascalCase` y corresponden al archivo: `User`, `UserRepository`, `RegisterUserUseCase`, `InMemoryUserRepository`, `RegisterUserController`. Funciones y constantes exportadas en `camelCase`: `createUsersRouter`, `createUsersModule` (con su tipo `UsersModuleDependencies`), `registerUserSchema` (con su tipo `RegisterUserInput`), `createExpressApp`, `validateBody`.
 
 ## Convención de imports
 
@@ -210,7 +217,7 @@ Identificadores, nombres de carpeta y de archivo **en inglés**. Mensajes de err
 
 1. ¿El archivo está en la capa correcta y respeta la regla de dependencias?
 2. ¿El nombre sigue el patrón de la tabla y la clase coincide?
-3. ¿Las dependencias entran por constructor y como interfaz de `domain`, y solo se instancian en `app.composition.ts`?
+3. ¿Las dependencias entran por constructor y como interfaz de `domain`, y solo se instancian en archivos `*.composition.ts`?
 4. ¿Los imports llevan `.ts` y usan `import type` donde toca?
 5. ¿Creaste el `README.md` si agregaste una carpeta?
 6. ¿Hay test en `tests/` espejando la ruta, y pasa `npm test`?

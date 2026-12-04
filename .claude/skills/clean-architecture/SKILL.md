@@ -39,7 +39,7 @@ Esta skill describe una arquitectura que se aplica igual en **backend** y en **f
    - La abstracción (interfaz) vive en `domain`: repositorios en `<modulo>/domain/repositories`, servicios en `shared/domain/services`.
    - La implementación vive en `infrastructure` y declara `implements <Interfaz>`.
    - Casos de uso (y controllers en backend) reciben sus dependencias **por constructor** y las importan con `import type`.
-   - Las implementaciones concretas solo se instancian en el **composition root detectado** o en `tests/`.
+   - Las implementaciones concretas solo se instancian en el **composition root detectado** (y en las composiciones de módulo `*.composition.ts`, si el proyecto las usa) o en `tests/`.
 
 3. **TypeScript estricto con `erasableSyntaxOnly`**: sin parameter properties (`constructor(private readonly x: X)`), sin `enum`, sin `namespace`. Declara el campo y asígnalo en el cuerpo del constructor. Para conjuntos de valores usa `as const` + union.
 
@@ -83,7 +83,7 @@ Un módulo es un contexto de negocio, en **plural** (`users`, `payments`, `order
 7. **Presentation**:
    - Backend: schemas → controllers → routes (lee `http-adapter.md`).
    - Frontend: componentes / vistas en las subcarpetas del proyecto, que reciben los casos de uso ya armados (lee `frontend.md`).
-8. **Cableado en el composition root detectado** en el Paso 0, respetando su orden y secciones (`// repositorios`, `// servicios`, `// casos de uso`, …). Si no existe, se pregunta; no se inventa.
+8. **Cableado en el composition root detectado** en el Paso 0, respetando su orden y secciones (`// repositorios`, `// servicios`, `// casos de uso`, …). Si el proyecto usa composición por módulo (`src/<modulo>/<modulo>.composition.ts`), las piezas del módulo van ahí y el root solo monta el módulo; un módulo nuevo lleva su propio `<modulo>.composition.ts`. Si no existe composition root, se pregunta; no se inventa.
 9. **Tests** espejando `src/` en `tests/`: entidad, cada repositorio y cada caso de uso (lee `testing.md`).
 10. Actualiza el `README.md` raíz si documenta la API, las pantallas o el estado del proyecto.
 11. Ejecuta los tests del proyecto (`npm test`) y no des el trabajo por terminado si fallan.
@@ -92,9 +92,9 @@ Si un error nuevo no encaja en `ValidationError` / `ConflictError` / `NotFoundEr
 
 ## Flujo B — Agregar una pieza suelta
 
-- **Caso de uso**: caso de uso + su entrada en `presentation` + cableado en el composition root + test.
+- **Caso de uso**: caso de uso + su entrada en `presentation` + cableado en la composición de su módulo (o en el composition root si el proyecto no tiene composición por módulo) + test.
 - **Nuevo método de repositorio**: agrégalo a la interfaz en `domain` y a **todas** sus implementaciones (in-memory, http, base de datos); test en cada una.
-- **Nueva implementación de repositorio** (ej. Postgres, HTTP, localStorage): `infrastructure/repositories/<tecnologia>.<entidad>-repository.ts` con `implements`; solo cambia el composition root. `domain` y `application` no se tocan.
+- **Nueva implementación de repositorio** (ej. Postgres, HTTP, localStorage): `infrastructure/repositories/<tecnologia>.<entidad>-repository.ts` con `implements`; solo cambia la composición del módulo (o el composition root). `domain` y `application` no se tocan.
 - **Servicio transversal** (ej. reloj, generador de ids, almacenamiento de sesión): interfaz en `src/shared/domain/services/<entidad>.<rol>.ts`, implementación en `src/shared/infrastructure/services/<tecnologia>.<entidad>-<rol>.ts`, inyección por constructor. Si solo lo usa un módulo, va dentro de ese módulo con la misma forma.
 - **Endpoint (backend)** o **pantalla / componente (frontend)**: ver `http-adapter.md` o `frontend.md`.
 
@@ -109,7 +109,7 @@ Si un error nuevo no encaja en `ValidationError` / `ConflictError` / `NotFoundEr
 
 1. ¿El archivo está en la capa correcta y respeta la regla de dependencias?
 2. ¿El nombre sigue `naming.md` y la clase coincide con el archivo?
-3. ¿Las dependencias entran por constructor como interfaz de `domain` (`import type`) y solo se instancian en el composition root?
+3. ¿Las dependencias entran por constructor como interfaz de `domain` (`import type`) y solo se instancian en el composition root o en la composición del módulo?
 4. ¿`presentation` evita importar de `infrastructure`?
 5. ¿Cada carpeta nueva tiene su `README.md`?
 6. ¿Hay test en `tests/` espejando la ruta y pasan los tests?

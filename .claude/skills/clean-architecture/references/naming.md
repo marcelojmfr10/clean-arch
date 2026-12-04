@@ -30,6 +30,7 @@ Las filas sin marca valen para backend y frontend. Las de controller, routes, sc
 | Middleware HTTP | `server/presentation/http/` | `<accion>.ts` | `require-json.ts`, `validate-body.ts`, `error-handler.ts` | `const requireJson`, `function validateBody`, `const errorHandler` |
 | Rutas sin módulo | `server/presentation/routes/` | `<grupo>.routes.ts` | `public.routes.ts` | `function createPublicRouter()` |
 | Composition root | Se detecta en cada proyecto | `<nombre>.composition.ts` si el proyecto no impone otro | `app.composition.ts` (backend de referencia) | `function createApp()` / `createDependencies()` |
+| Composición de módulo | `<modulo>/` (raíz del módulo) | `<modulo>.composition.ts` | `users.composition.ts` | `function createUsersModule(deps: UsersModuleDependencies)` |
 | Entrada | `src/` | La del runtime o framework | `main.ts` | — |
 | Repositorio HTTP _(frontend)_ | `<modulo>/infrastructure/repositories/` | `http.<entidad>-repository.ts` | `http.payment-repository.ts` | `class HttpPaymentRepository` |
 | Utilidad HTTP _(frontend)_ | `shared/infrastructure/http/` | `<accion>.ts` | `to-domain-error.ts` | `function toDomainError` |

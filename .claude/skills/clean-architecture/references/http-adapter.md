@@ -12,7 +12,8 @@ El **núcleo** (`domain`, `application`, `infrastructure`, `shared`) es fijo e i
 | Schema (`<accion>.schema.ts`) | Solo la librería de validación | Describe tipo y forma de la entrada y exporta su tipo inferido (`<Accion>Input`). |
 | Routes (`<entidad>.routes.ts`) | Sí | Asocia método + ruta → middlewares → controller, elige el código de éxito (`201`/`200`) y responde `405` con `Allow`. |
 | Server (`src/server/presentation/**`) | Sí | Crea la app, `404` de ruta desconocida, lectura del cuerpo, validación genérica y traducción de errores. |
-| Composition root (detectado; en el backend de referencia, `app.composition.ts`) | Sí (monta routers) | Instancia todo e inyecta dependencias. |
+| Composition root (detectado; en el backend de referencia, `app.composition.ts`) | Sí (monta routers) | Crea lo compartido y monta cada módulo. |
+| Composición de módulo (`<modulo>.composition.ts`, si existe) | Sí (devuelve el router) | Instancia repositorio, casos de uso y controllers del módulo y llama a `create<Modulo>Router(...)`. |
 
 Invariantes que cualquier adaptador debe mantener:
 
@@ -46,5 +47,5 @@ Si un cambio de herramienta obliga a tocar `domain` o `application`, la frontera
 2. Si recibe cuerpo: schema en `presentation/schemas/<accion>.schema.ts`.
 3. Controller en `presentation/controllers/<accion>.controller.ts`.
 4. Nuevo parámetro en la fábrica `create<Modulo>Router` y la ruta correspondiente; actualiza la cabecera `Allow` del `405` si cambia el conjunto de métodos.
-5. Instancia caso de uso y controller en el composition root del proyecto y pásalo a la fábrica.
+5. Instancia caso de uso y controller en la composición del módulo (`src/<modulo>/<modulo>.composition.ts`) o, si el proyecto no la usa, en el composition root, y pásalo a la fábrica.
 6. Agrega la fila a la tabla **API** del `README.md` raíz.

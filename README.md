@@ -77,10 +77,11 @@ Todas las respuestas de error tienen la forma `{ "error": "<mensaje>" }`. El mid
 ```
 src/
   main.ts                    # punto de entrada: levanta el servidor
-  app.composition.ts         # composition root: arma repositorios, casos de uso y rutas
+  app.composition.ts         # composition root: crea la base y el idGenerator y monta cada módulo
   users/                     # módulo de usuarios
   payments/                  # módulo de pagos
   products/                  # módulo de productos
+    products.composition.ts  # arma repositorio, casos de uso, controllers y router del módulo
     domain/                  # entidades y contratos del negocio
       entities/
       repositories/          # solo interfaces
@@ -115,17 +116,19 @@ domain  ←  application  ←  infrastructure / presentation
 
 ### Inversión de dependencias
 
-Los contratos se definen en `domain` y se implementan en `infrastructure`. Los casos de uso reciben la abstracción por constructor, nunca la implementación. Todo el armado ocurre en un único lugar, `src/app.composition.ts`:
+Los contratos se definen en `domain` y se implementan en `infrastructure`. Los casos de uso reciben la abstracción por constructor, nunca la implementación. El armado ocurre solo en archivos `*.composition.ts`: `src/app.composition.ts` crea lo compartido y monta los módulos, y cada módulo arma sus piezas en `src/<modulo>/<modulo>.composition.ts`:
 
 ```ts
-const userRepository = new InMemoryUserRepository();
-const idGenerator = new CryptoIdGenerator();
+// src/app.composition.ts
+router.use("/users", createUsersModule({ database, idGenerator }));
 
+// src/users/users.composition.ts
+const userRepository = new SqliteUserRepository(database);
 const registerUserUseCase = new RegisterUserUseCase(userRepository, idGenerator);
 const registerUserController = new RegisterUserController(registerUserUseCase);
 ```
 
-Así, pasar de almacenamiento en memoria a una base de datos solo implica escribir otra clase en `infrastructure` que cumpla `UserRepository`, `PaymentRepository` o `ProductRepository` y cambiarla en el composition root.
+Así, cambiar de almacenamiento solo implica escribir otra clase en `infrastructure` que cumpla `UserRepository`, `PaymentRepository` o `ProductRepository` y cambiarla en la composición del módulo.
 
 ## Estado actual
 

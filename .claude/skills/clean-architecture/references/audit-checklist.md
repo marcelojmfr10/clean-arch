@@ -34,8 +34,8 @@ Termina con un resumen (`N bloqueantes, N de convención, N de cobertura`). **No
 
 | Regla | Cómo detectarlo |
 |---|---|
-| Existe un único composition root | Paso 0 de `SKILL.md`. Si no se encuentra, repórtalo como hallazgo y pregunta dónde debería estar; no lo crees |
-| Ningún `new` de implementaciones fuera del composition root | Grep `new (InMemory|Http|Crypto|Postgres|Mongo|Prisma|LocalStorage)\w*` en `src/` y descartar el composition root detectado |
+| Existe un único composition root (más, si el proyecto las usa, una composición por módulo en `src/<modulo>/<modulo>.composition.ts`) | Paso 0 de `SKILL.md`. Si no se encuentra, repórtalo como hallazgo y pregunta dónde debería estar; no lo crees |
+| Ningún `new` de implementaciones fuera del composition root | Grep `new (InMemory|Http|Crypto|Postgres|Mongo|Prisma|LocalStorage)\w*` en `src/` y descartar el composition root detectado y los `*.composition.ts` de módulo |
 | Casos de uso y controllers reciben dependencias por constructor | Leer cada `*.use-case.ts` / `*.controller.ts`: campos `private readonly`, asignados en el constructor |
 | Las dependencias se tipan con la interfaz de `domain`, no con la clase concreta | Grep `: InMemory\w+` en `src/**/application/**` y `src/**/presentation/**` |
 | Toda implementación declara `implements` | Grep archivos `*-repository.ts` y `infrastructure/services/*.ts` sin `implements` |

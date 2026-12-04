@@ -17,6 +17,7 @@ Este archivo describe la estructura **común** (módulos, capas, `shared/`, `tes
   src/
     main.ts                    # punto de entrada
     app.composition.ts         # composition root (en este proyecto; en otros, se detecta)
+    <modulo>/<modulo>.composition.ts  # composición del módulo: arma sus piezas y devuelve su Router
     <modulo>/                  # un contexto de negocio, en plural (users, payments)
       README.md
       domain/
@@ -78,7 +79,8 @@ Todo proyecto tiene **un punto de entrada** y **un composition root**, pero su n
 | Rol | Propósito | No debe contener | En el backend de referencia |
 |---|---|---|---|
 | Punto de entrada | Arranca la aplicación (servidor o montaje de la UI) y lee la configuración del entorno. | Rutas, `new` de repositorios o casos de uso, lógica de negocio. | `src/main.ts`: lee `PORT` (por defecto `3000`), llama a `createApp().listen(...)` y registra el error de arranque (`process.exitCode = 1`). |
-| Composition root | **Único** lugar de `src/` donde se hace `new` de implementaciones concretas e inyectan dependencias, en este orden: `// repositorios` → `// servicios` → `// casos de uso` → (backend: `// controllers` → `// rutas de la app`). | Lógica de negocio, validaciones, handlers HTTP, componentes. | `src/app.composition.ts`: exporta `createApp()`, monta cada router con `router.use("/<modulo>", ...)` y devuelve `createExpressApp(router)`. |
+| Composition root | **Único** lugar de `src/` (junto con las composiciones de módulo, si el proyecto las usa) donde se hace `new` de implementaciones concretas e inyectan dependencias, en este orden: `// repositorios` → `// servicios` → `// casos de uso` → (backend: `// controllers` → `// rutas de la app`). | Lógica de negocio, validaciones, handlers HTTP, componentes. | `src/app.composition.ts`: exporta `createApp()`, crea la `Database` y el `idGenerator`, monta cada módulo con `router.use("/<modulo>", create<Modulo>Module({ database, idGenerator }))` y devuelve `createExpressApp(router)`. |
+| Composición de módulo (opcional; la usa el backend de referencia) | Armar las piezas de **un** módulo: `// repositorios` → `// casos de uso` → `// controllers` → `// rutas del módulo`. Recibe lo compartido por parámetro. | Instancias compartidas entre módulos (conexión, `idGenerator`): llegan desde el root. | `src/<modulo>/<modulo>.composition.ts`: exporta `create<Modulo>Module(deps): Router`. |
 
 ## Dentro de un módulo `src/<modulo>/`
 
