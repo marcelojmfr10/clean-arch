@@ -37,6 +37,9 @@ El puerto por defecto es `3000`; se cambia con la variable de entorno `PORT`.
 | `POST` | `/payments` | Crea un pago | `201` |
 | `GET` | `/payments` | Lista todos los pagos | `200` |
 | `GET` | `/payments/:id` | Busca un pago por id | `200` |
+| `POST` | `/products` | Crea un producto | `201` |
+| `GET` | `/products` | Lista todos los productos | `200` |
+| `GET` | `/products/:id` | Busca un producto por id | `200` |
 
 Los `POST` exigen `Content-Type: application/json` y un cuerpo de hasta 64 KiB.
 
@@ -48,9 +51,13 @@ curl -X POST http://localhost:3000/users \
 curl -X POST http://localhost:3000/payments \
   -H "Content-Type: application/json" \
   -d '{"reference": "PAY-001", "amount": 150, "customerId": "<uuid-del-cliente>"}'
+
+curl -X POST http://localhost:3000/products \
+  -H "Content-Type: application/json" \
+  -d '{"name": "Teclado", "price": 59.99, "stock": 10, "description": "Teclado mecánico", "category": "periféricos", "images": ["https://cdn.example.com/teclado.png"]}'
 ```
 
-Los `id` se generan en el servidor como UUID. Un pago nuevo empieza en estado `pending`; un usuario nuevo, con rol `user`.
+Los `id` se generan en el servidor como UUID. Un pago nuevo empieza en estado `pending`; un usuario nuevo, con rol `user`. En un producto, `stock`, `description` e `images` son opcionales (por defecto `0`, `""` y `[]`).
 
 ### Errores
 
@@ -58,10 +65,10 @@ Todas las respuestas de error tienen la forma `{ "error": "<mensaje>" }`. El mid
 
 | Error | Código | Ejemplo |
 |---|---|---|
-| `ValidationError` | `400` | Email sin `@`, monto menor o igual a 0 |
-| `NotFoundError` | `404` | Usuario o pago inexistente, ruta desconocida |
+| `ValidationError` | `400` | Email sin `@`, monto o precio menor o igual a 0, imagen que no es URL |
+| `NotFoundError` | `404` | Usuario, pago o producto inexistente, ruta desconocida |
 | — | `405` | Método no permitido en la ruta |
-| `ConflictError` | `409` | Email o referencia de pago ya registrados |
+| `ConflictError` | `409` | Email, referencia de pago o nombre de producto ya registrados |
 | — | `413` / `415` | Cuerpo demasiado grande / no es JSON |
 | — | `500` | Cualquier error no previsto |
 
@@ -73,6 +80,7 @@ src/
   app.composition.ts         # composition root: arma repositorios, casos de uso y rutas
   users/                     # módulo de usuarios
   payments/                  # módulo de pagos
+  products/                  # módulo de productos
     domain/                  # entidades y contratos del negocio
       entities/
       repositories/          # solo interfaces
@@ -117,14 +125,14 @@ const registerUserUseCase = new RegisterUserUseCase(userRepository, idGenerator)
 const registerUserController = new RegisterUserController(registerUserUseCase);
 ```
 
-Así, pasar de almacenamiento en memoria a una base de datos solo implica escribir otra clase en `infrastructure` que cumpla `UserRepository` o `PaymentRepository` y cambiarla en el composition root.
+Así, pasar de almacenamiento en memoria a una base de datos solo implica escribir otra clase en `infrastructure` que cumpla `UserRepository`, `PaymentRepository` o `ProductRepository` y cambiarla en el composition root.
 
 ## Estado actual
 
-- [x] Entidades `User` y `Payment` inmutables, con validación y normalización en `create`
-- [x] Contratos `UserRepository` y `PaymentRepository` en el dominio, con implementaciones en memoria
+- [x] Entidades `User`, `Payment` y `Product` inmutables, con validación y normalización en `create`
+- [x] Contratos `UserRepository`, `PaymentRepository` y `ProductRepository` en el dominio, con implementaciones en memoria
 - [x] Servicio `IdGenerator` con implementación `CryptoIdGenerator` (UUID)
-- [x] Casos de uso: `RegisterUser`, `FindUserByEmail`, `CreatePayment`, `FindPaymentById`, `FindAllPayments`
+- [x] Casos de uso: `RegisterUser`, `FindUserByEmail`, `CreatePayment`, `FindPaymentById`, `FindAllPayments`, `CreateProduct`, `FindProductById`, `FindAllProducts`
 - [x] Errores de dominio (`ValidationError`, `ConflictError`, `NotFoundError`)
 - [x] Capa de presentación HTTP con Express y validación con Zod
 - [x] Tests de entidades, repositorios en memoria, generador de ids y casos de uso
