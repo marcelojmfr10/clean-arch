@@ -8,7 +8,7 @@ El frontend usa **los mismos módulos, las mismas cuatro capas, las mismas carpe
 |---|---|---|
 | `domain/entities` | Entidad inmutable, `static create`, `ValidationError`, `Create<Entidad>Data`. | Es **el dominio del frontend**: se escribe en este proyecto, no se importa código del backend. Puede tener menos reglas, pero las que tenga siguen la misma forma. |
 | `domain/repositories` | Solo interfaces, métodos del negocio. | Igual. El frontend no sabe si los datos vienen de HTTP, memoria o localStorage. |
-| `application/use-cases` | Una clase por acción, `async execute`, dependencias por constructor con `import type`. | Igual. Un caso de uso no conoce el framework ni el estado de la UI. |
+| `application/use-cases` | Una clase por acción, `async execute`, dependencias en un único objeto por constructor, con `import type`. | Igual. Un caso de uso no conoce el framework ni el estado de la UI. |
 | `infrastructure/repositories` | `implements` la interfaz del dominio. | Implementaciones **HTTP contra el backend** (`http.<entidad>-repository.ts`) y en memoria para tests y desarrollo sin backend. |
 | `presentation` | Recibe datos, llama a casos de uso, no tiene reglas del negocio. | Componentes, páginas/vistas, hooks/composables, según el framework. **No importa de `infrastructure`**. |
 | `shared/domain` | `errors/domain.errors.ts`, `services/`. | Igual. |
@@ -188,8 +188,8 @@ export function createDependencies(apiUrl: string) {
   const paymentRepository = new HttpPaymentRepository(apiUrl, fetch.bind(globalThis));
 
   // casos de uso
-  const findAllPaymentsUseCase = new FindAllPaymentsUseCase(paymentRepository);
-  const findPaymentByIdUseCase = new FindPaymentByIdUseCase(paymentRepository);
+  const findAllPaymentsUseCase = new FindAllPaymentsUseCase({ repository: paymentRepository });
+  const findPaymentByIdUseCase = new FindPaymentByIdUseCase({ repository: paymentRepository });
 
   return { findAllPaymentsUseCase, findPaymentByIdUseCase };
 }

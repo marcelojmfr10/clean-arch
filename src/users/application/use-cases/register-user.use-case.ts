@@ -6,11 +6,16 @@ import {
 } from "../../domain/entities/user.entity.ts";
 import type { UserRepository } from "../../domain/repositories/user.repository.ts";
 
+export interface RegisterUserUseCaseDependencies {
+  repository: UserRepository;
+  idGenerator: IdGenerator;
+}
+
 export class RegisterUserUseCase {
   private readonly repository: UserRepository;
   private readonly idGenerator: IdGenerator;
 
-  constructor(repository: UserRepository, idGenerator: IdGenerator) {
+  constructor({ repository, idGenerator }: RegisterUserUseCaseDependencies) {
     this.repository = repository;
     this.idGenerator = idGenerator;
   }

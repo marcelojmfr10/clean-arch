@@ -79,6 +79,7 @@ Termina con un resumen (`N bloqueantes, N de convención, N de cobertura`). **No
 |---|---|
 | Entidad con constructor privado, `static create`, `readonly`, `Object.freeze(this)` | Grep en `*.entity.ts`: `private constructor`, `static create`, `Object.freeze(this)` |
 | Validación de la entidad lanza `ValidationError` | Grep `throw new Error\(` en `src/**/domain/**` y `src/**/application/**` |
+| Caso de uso con las dependencias en un único objeto desestructurado, tipado con `<Accion>UseCaseDependencies` | Grep `constructor\([^{]` en `*.use-case.ts` |
 | Caso de uso con un único `async execute` | Grep métodos públicos adicionales en `*.use-case.ts` |
 | Reglas de negocio en la entidad, no en el caso de uso ni en el schema | Revisar condiciones de valor (`<= 0`, regex) fuera de `*.entity.ts` |
 | _(backend)_ Errores HTTP traducidos solo en `error-handler.ts` | Grep `status\((400|404|409)\)` fuera de `error-handler.ts` |

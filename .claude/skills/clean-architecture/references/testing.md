@@ -175,7 +175,7 @@ describe("CreatePaymentUseCase", () => {
   beforeEach(() => {
     repository = new InMemoryPaymentRepository();
     idGenerator = createIdGeneratorStub(ID, OTHER_ID);
-    useCase = new CreatePaymentUseCase(repository, idGenerator);
+    useCase = new CreatePaymentUseCase({ repository, idGenerator });
   });
 
   test("guarda en el repositorio el pago que devuelve", async () => {
@@ -198,7 +198,10 @@ describe("CreatePaymentUseCase", () => {
     spy.findByReference.mockResolvedValue(existing);
 
     await expect(
-      new CreatePaymentUseCase(spy, createIdGeneratorStub()).execute(input),
+      new CreatePaymentUseCase({
+        repository: spy,
+        idGenerator: createIdGeneratorStub(),
+      }).execute(input),
     ).rejects.toBeInstanceOf(ConflictError);
     expect(spy.save).not.toHaveBeenCalled();
   });

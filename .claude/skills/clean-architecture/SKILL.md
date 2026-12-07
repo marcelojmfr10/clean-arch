@@ -39,6 +39,7 @@ Esta skill describe una arquitectura que se aplica igual en **backend** y en **f
    - La abstracción (interfaz) vive en `domain`: repositorios en `<modulo>/domain/repositories`, servicios en `shared/domain/services`.
    - La implementación vive en `infrastructure` y declara `implements <Interfaz>`.
    - Casos de uso (y controllers en backend) reciben sus dependencias **por constructor** y las importan con `import type`.
+   - El constructor de un caso de uso recibe **un único objeto** que desestructura, tipado con `<Accion>UseCaseDependencies`; nunca argumentos posicionales, aunque tenga una sola dependencia.
    - Las implementaciones concretas solo se instancian en el **composition root detectado** (y en las composiciones de módulo `*.composition.ts`, si el proyecto las usa) o en `tests/`.
 
 3. **TypeScript estricto con `erasableSyntaxOnly`**: sin parameter properties (`constructor(private readonly x: X)`), sin `enum`, sin `namespace`. Declara el campo y asígnalo en el cuerpo del constructor. Para conjuntos de valores usa `as const` + union.
@@ -79,7 +80,7 @@ Un módulo es un contexto de negocio, en **plural** (`users`, `payments`, `order
 5. **Implementación(es)** en `infrastructure/repositories/`:
    - Backend: `in-memory.<entidad>-repository.ts` (y luego la de base de datos).
    - Frontend: `http.<entidad>-repository.ts` (cliente HTTP al backend) + `in-memory.<entidad>-repository.ts` para tests y desarrollo sin backend.
-6. **Casos de uso** `application/use-cases/<accion>.use-case.ts`: una clase por acción, un único `async execute`, dependencias por constructor como interfaces. Orquestan; las reglas viven en la entidad.
+6. **Casos de uso** `application/use-cases/<accion>.use-case.ts`: una clase por acción, un único `async execute`, dependencias como interfaces en un único objeto (`<Accion>UseCaseDependencies`) que el constructor desestructura. Orquestan; las reglas viven en la entidad.
 7. **Presentation**:
    - Backend: schemas → controllers → routes (lee `http-adapter.md`).
    - Frontend: componentes / vistas en las subcarpetas del proyecto, que reciben los casos de uso ya armados (lee `frontend.md`).
@@ -109,7 +110,7 @@ Si un error nuevo no encaja en `ValidationError` / `ConflictError` / `NotFoundEr
 
 1. ¿El archivo está en la capa correcta y respeta la regla de dependencias?
 2. ¿El nombre sigue `naming.md` y la clase coincide con el archivo?
-3. ¿Las dependencias entran por constructor como interfaz de `domain` (`import type`) y solo se instancian en el composition root o en la composición del módulo?
+3. ¿Las dependencias entran por constructor como interfaz de `domain` (`import type`) y solo se instancian en el composition root o en la composición del módulo? ¿Los casos de uso las reciben en un único objeto?
 4. ¿`presentation` evita importar de `infrastructure`?
 5. ¿Cada carpeta nueva tiene su `README.md`?
 6. ¿Hay test en `tests/` espejando la ruta y pasan los tests?
