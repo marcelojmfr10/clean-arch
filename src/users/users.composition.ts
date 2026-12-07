@@ -21,11 +21,13 @@ export function createUsersModule({
   const userRepository = new SqliteUserRepository(database);
 
   // casos de uso
-  const registerUserUseCase = new RegisterUserUseCase(
-    userRepository,
+  const registerUserUseCase = new RegisterUserUseCase({
+    repository: userRepository,
     idGenerator,
-  );
-  const findUserByEmailUseCase = new FindUserByEmailUseCase(userRepository);
+  });
+  const findUserByEmailUseCase = new FindUserByEmailUseCase({
+    repository: userRepository,
+  });
 
   // controllers
   const registerUserController = new RegisterUserController(

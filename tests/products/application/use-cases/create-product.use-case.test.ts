@@ -43,7 +43,7 @@ describe("CreateProductUseCase", () => {
   beforeEach(() => {
     repository = new InMemoryProductRepository();
     idGenerator = createIdGeneratorStub(ID, OTHER_ID);
-    useCase = new CreateProductUseCase(repository, idGenerator);
+    useCase = new CreateProductUseCase({ repository, idGenerator });
   });
 
   test("crea un producto nuevo y devuelve la entidad creada", async () => {
@@ -73,7 +73,7 @@ describe("CreateProductUseCase", () => {
   test("asigna al producto el id que entrega el generador", async () => {
     const generator = createIdGeneratorStub();
 
-    const product = await new CreateProductUseCase(repository, generator).execute(input);
+    const product = await new CreateProductUseCase({ repository, idGenerator: generator }).execute(input);
 
     expect(product.id).toBe(ID);
     expect(generator.generate).toHaveBeenCalledTimes(1);
@@ -114,7 +114,10 @@ describe("CreateProductUseCase", () => {
     spy.findByName.mockResolvedValue(existing);
 
     await expect(
-      new CreateProductUseCase(spy, createIdGeneratorStub()).execute(input),
+      new CreateProductUseCase({
+        repository: spy,
+        idGenerator: createIdGeneratorStub(),
+      }).execute(input),
     ).rejects.toBeInstanceOf(ConflictError);
     expect(spy.save).not.toHaveBeenCalled();
   });
@@ -122,7 +125,10 @@ describe("CreateProductUseCase", () => {
   test("consulta el repositorio con el nombre ya normalizado", async () => {
     const spy = createRepositorySpy();
 
-    await new CreateProductUseCase(spy, createIdGeneratorStub()).execute({
+    await new CreateProductUseCase({
+      repository: spy,
+      idGenerator: createIdGeneratorStub(),
+    }).execute({
       ...input,
       name: "  Teclado ",
     });
@@ -134,7 +140,10 @@ describe("CreateProductUseCase", () => {
     const spy = createRepositorySpy();
 
     await expect(
-      new CreateProductUseCase(spy, createIdGeneratorStub()).execute({ ...input, price }),
+      new CreateProductUseCase({
+        repository: spy,
+        idGenerator: createIdGeneratorStub(),
+      }).execute({ ...input, price }),
     ).rejects.toThrow(new ValidationError("El precio debe ser un número mayor a 0"));
     expect(spy.findByName).not.toHaveBeenCalled();
     expect(spy.save).not.toHaveBeenCalled();
@@ -144,7 +153,10 @@ describe("CreateProductUseCase", () => {
     const spy = createRepositorySpy();
 
     await expect(
-      new CreateProductUseCase(spy, createIdGeneratorStub()).execute({
+      new CreateProductUseCase({
+        repository: spy,
+        idGenerator: createIdGeneratorStub(),
+      }).execute({
         ...input,
         images: ["teclado.png"],
       }),
@@ -156,7 +168,10 @@ describe("CreateProductUseCase", () => {
     const spy = createRepositorySpy();
 
     await expect(
-      new CreateProductUseCase(spy, createIdGeneratorStub("no-es-uuid")).execute(input),
+      new CreateProductUseCase({
+        repository: spy,
+        idGenerator: createIdGeneratorStub("no-es-uuid"),
+      }).execute(input),
     ).rejects.toThrow(new ValidationError("El id debe ser un UUID válido"));
     expect(spy.save).not.toHaveBeenCalled();
   });
@@ -168,7 +183,10 @@ describe("CreateProductUseCase", () => {
     );
 
     await expect(
-      new CreateProductUseCase(spy, createIdGeneratorStub()).execute(input),
+      new CreateProductUseCase({
+        repository: spy,
+        idGenerator: createIdGeneratorStub(),
+      }).execute(input),
     ).rejects.toThrow(new ConflictError("El nombre del producto ya está registrado"));
   });
 });

@@ -6,11 +6,16 @@ import {
 } from "../../domain/entities/payment.entity.ts";
 import type { PaymentRepository } from "../../domain/repositories/payment.repository.ts";
 
+export interface CreatePaymentUseCaseDependencies {
+  repository: PaymentRepository;
+  idGenerator: IdGenerator;
+}
+
 export class CreatePaymentUseCase {
   private readonly repository: PaymentRepository;
   private readonly idGenerator: IdGenerator;
 
-  constructor(repository: PaymentRepository, idGenerator: IdGenerator) {
+  constructor({ repository, idGenerator }: CreatePaymentUseCaseDependencies) {
     this.repository = repository;
     this.idGenerator = idGenerator;
   }

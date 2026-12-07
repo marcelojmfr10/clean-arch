@@ -13,7 +13,7 @@ describe("FindPaymentByIdUseCase", () => {
 
   beforeEach(() => {
     repository = new InMemoryPaymentRepository();
-    useCase = new FindPaymentByIdUseCase(repository);
+    useCase = new FindPaymentByIdUseCase({ repository });
   });
 
   test("devuelve el pago guardado con ese id", async () => {

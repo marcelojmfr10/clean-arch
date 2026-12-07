@@ -23,12 +23,16 @@ export function createProductsModule({
   const productRepository = new SqliteProductRepository(database);
 
   // casos de uso
-  const createProductUseCase = new CreateProductUseCase(
-    productRepository,
+  const createProductUseCase = new CreateProductUseCase({
+    repository: productRepository,
     idGenerator,
-  );
-  const findProductByIdUseCase = new FindProductByIdUseCase(productRepository);
-  const findAllProductsUseCase = new FindAllProductsUseCase(productRepository);
+  });
+  const findProductByIdUseCase = new FindProductByIdUseCase({
+    repository: productRepository,
+  });
+  const findAllProductsUseCase = new FindAllProductsUseCase({
+    repository: productRepository,
+  });
 
   // controllers
   const createProductController = new CreateProductController(

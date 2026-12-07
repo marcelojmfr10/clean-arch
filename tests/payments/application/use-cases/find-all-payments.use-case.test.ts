@@ -13,7 +13,7 @@ describe("FindAllPaymentsUseCase", () => {
 
   beforeEach(() => {
     repository = new InMemoryPaymentRepository();
-    useCase = new FindAllPaymentsUseCase(repository);
+    useCase = new FindAllPaymentsUseCase({ repository });
   });
 
   test("devuelve una lista vacía cuando no hay pagos", async () => {

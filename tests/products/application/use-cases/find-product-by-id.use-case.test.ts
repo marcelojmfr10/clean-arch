@@ -15,7 +15,7 @@ describe("FindProductByIdUseCase", () => {
 
   beforeEach(() => {
     repository = new InMemoryProductRepository();
-    useCase = new FindProductByIdUseCase(repository);
+    useCase = new FindProductByIdUseCase({ repository });
   });
 
   test("devuelve el producto guardado con ese id", async () => {

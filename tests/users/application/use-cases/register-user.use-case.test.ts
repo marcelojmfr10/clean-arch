@@ -27,7 +27,7 @@ describe("RegisterUserUseCase", () => {
   beforeEach(() => {
     repository = new InMemoryUserRepository();
     idGenerator = createIdGeneratorStub();
-    useCase = new RegisterUserUseCase(repository, idGenerator);
+    useCase = new RegisterUserUseCase({ repository, idGenerator });
   });
 
   test("registra un usuario nuevo y devuelve la entidad creada", async () => {
@@ -41,7 +41,7 @@ describe("RegisterUserUseCase", () => {
   test("asigna al usuario el id que entrega el generador", async () => {
     const generator = createIdGeneratorStub();
 
-    const user = await new RegisterUserUseCase(repository, generator).execute({
+    const user = await new RegisterUserUseCase({ repository, idGenerator: generator }).execute({
       name: "Ana",
       email: "ana@google.com",
     });
@@ -96,7 +96,10 @@ describe("RegisterUserUseCase", () => {
     const spy = createRepositorySpy();
 
     await expect(
-      new RegisterUserUseCase(spy, createIdGeneratorStub("no-es-uuid")).execute({
+      new RegisterUserUseCase({
+        repository: spy,
+        idGenerator: createIdGeneratorStub("no-es-uuid"),
+      }).execute({
         name: "Ana",
         email: "ana@google.com",
       }),
@@ -108,7 +111,10 @@ describe("RegisterUserUseCase", () => {
     const spy = createRepositorySpy();
 
     await expect(
-      new RegisterUserUseCase(spy, createIdGeneratorStub()).execute({
+      new RegisterUserUseCase({
+        repository: spy,
+        idGenerator: createIdGeneratorStub(),
+      }).execute({
         name,
         email: "ana@google.com",
       }),
@@ -123,7 +129,10 @@ describe("RegisterUserUseCase", () => {
       const spy = createRepositorySpy();
 
       await expect(
-        new RegisterUserUseCase(spy, createIdGeneratorStub()).execute({
+        new RegisterUserUseCase({
+          repository: spy,
+          idGenerator: createIdGeneratorStub(),
+        }).execute({
           name: "Lucía Caal",
           email,
         }),
@@ -136,7 +145,10 @@ describe("RegisterUserUseCase", () => {
   test("consulta el repositorio con el correo ya normalizado", async () => {
     const spy = createRepositorySpy();
 
-    await new RegisterUserUseCase(spy, createIdGeneratorStub()).execute({
+    await new RegisterUserUseCase({
+      repository: spy,
+      idGenerator: createIdGeneratorStub(),
+    }).execute({
       name: "Ana",
       email: "  ANA@google.com ",
     });
@@ -150,7 +162,10 @@ describe("RegisterUserUseCase", () => {
     spy.findByEmail.mockResolvedValue(existing);
 
     await expect(
-      new RegisterUserUseCase(spy, createIdGeneratorStub()).execute({
+      new RegisterUserUseCase({
+        repository: spy,
+        idGenerator: createIdGeneratorStub(),
+      }).execute({
         name: "Otra Ana",
         email: "ana@google.com",
       }),
@@ -163,7 +178,10 @@ describe("RegisterUserUseCase", () => {
     spy.save.mockRejectedValue(new ConflictError("El email ya está registrado"));
 
     await expect(
-      new RegisterUserUseCase(spy, createIdGeneratorStub()).execute({
+      new RegisterUserUseCase({
+        repository: spy,
+        idGenerator: createIdGeneratorStub(),
+      }).execute({
         name: "Ana",
         email: "ana@google.com",
       }),

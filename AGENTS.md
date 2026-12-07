@@ -71,7 +71,7 @@ Cada vez que crees un caso de uso, un repositorio o un servicio:
 
 1. **La abstracción se define en `domain`.** La interfaz del repositorio vive en `src/<modulo>/domain/repositories/<entidad>.repository.ts` y se escribe en términos del negocio (`findByEmail`, `findByReference`, `save`), no de la herramienta (`query`, `insertOne`). Las interfaces de servicios compartidos viven en `src/shared/domain/services/`.
 2. **La implementación vive en `infrastructure`** y declara `implements <Interfaz>`.
-3. **El caso de uso depende de la interfaz, nunca de la implementación**, y la recibe por constructor:
+3. **El caso de uso depende de la interfaz, nunca de la implementación**, y la recibe por constructor en **un único objeto** que desestructura, tipado con `<Accion>UseCaseDependencies` (exportada en el mismo archivo, antes de la clase). Nunca argumentos posicionales, aunque haya una sola dependencia:
 
 ```ts
 import { ConflictError } from "../../../shared/domain/errors/domain.errors.ts";
@@ -82,11 +82,16 @@ import {
 } from "../../domain/entities/user.entity.ts";
 import type { UserRepository } from "../../domain/repositories/user.repository.ts";
 
+export interface RegisterUserUseCaseDependencies {
+  repository: UserRepository;
+  idGenerator: IdGenerator;
+}
+
 export class RegisterUserUseCase {
   private readonly repository: UserRepository;
   private readonly idGenerator: IdGenerator;
 
-  constructor(repository: UserRepository, idGenerator: IdGenerator) {
+  constructor({ repository, idGenerator }: RegisterUserUseCaseDependencies) {
     this.repository = repository;
     this.idGenerator = idGenerator;
   }
@@ -217,7 +222,7 @@ Identificadores, nombres de carpeta y de archivo **en inglés**. Mensajes de err
 
 1. ¿El archivo está en la capa correcta y respeta la regla de dependencias?
 2. ¿El nombre sigue el patrón de la tabla y la clase coincide?
-3. ¿Las dependencias entran por constructor y como interfaz de `domain`, y solo se instancian en archivos `*.composition.ts`?
+3. ¿Las dependencias entran por constructor y como interfaz de `domain`, y solo se instancian en archivos `*.composition.ts`? ¿Los casos de uso las reciben en un único objeto?
 4. ¿Los imports llevan `.ts` y usan `import type` donde toca?
 5. ¿Creaste el `README.md` si agregaste una carpeta?
 6. ¿Hay test en `tests/` espejando la ruta, y pasa `npm test`?

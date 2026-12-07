@@ -124,7 +124,10 @@ router.use("/users", createUsersModule({ database, idGenerator }));
 
 // src/users/users.composition.ts
 const userRepository = new SqliteUserRepository(database);
-const registerUserUseCase = new RegisterUserUseCase(userRepository, idGenerator);
+const registerUserUseCase = new RegisterUserUseCase({
+  repository: userRepository,
+  idGenerator,
+});
 const registerUserController = new RegisterUserController(registerUserUseCase);
 ```
 

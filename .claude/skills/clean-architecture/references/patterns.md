@@ -164,6 +164,8 @@ export class InMemoryPaymentRepository implements PaymentRepository {
 ## Caso de uso — `application/use-cases/<accion>.use-case.ts`
 
 - Dependencias declaradas como campos `private readonly`, tipadas con **interfaces** importadas con `import type`, asignadas en el cuerpo del constructor.
+- El constructor recibe **un único objeto** y lo desestructura; nunca argumentos posicionales, aunque haya una sola dependencia. Así se agregan dependencias sin depender del orden.
+- Ese objeto se tipa con `interface <Accion>UseCaseDependencies`, exportada en el mismo archivo, antes de la clase.
 - Un único método público `async execute(...)`.
 - La entrada se tipa derivando de `Create<Entidad>Data` (`Pick` / `Omit`), no se duplica.
 - La entidad se crea primero (valida y normaliza), luego se consulta el repositorio con los datos ya normalizados.
@@ -179,11 +181,16 @@ import {
 } from "../../domain/entities/payment.entity.ts";
 import type { PaymentRepository } from "../../domain/repositories/payment.repository.ts";
 
+export interface CreatePaymentUseCaseDependencies {
+  repository: PaymentRepository;
+  idGenerator: IdGenerator;
+}
+
 export class CreatePaymentUseCase {
   private readonly repository: PaymentRepository;
   private readonly idGenerator: IdGenerator;
 
-  constructor(repository: PaymentRepository, idGenerator: IdGenerator) {
+  constructor({ repository, idGenerator }: CreatePaymentUseCaseDependencies) {
     this.repository = repository;
     this.idGenerator = idGenerator;
   }
@@ -216,10 +223,14 @@ import { NotFoundError } from "../../../shared/domain/errors/domain.errors.ts";
 import { Payment } from "../../domain/entities/payment.entity.ts";
 import type { PaymentRepository } from "../../domain/repositories/payment.repository.ts";
 
+export interface FindPaymentByIdUseCaseDependencies {
+  repository: PaymentRepository;
+}
+
 export class FindPaymentByIdUseCase {
   private readonly repository: PaymentRepository;
 
-  constructor(repository: PaymentRepository) {
+  constructor({ repository }: FindPaymentByIdUseCaseDependencies) {
     this.repository = repository;
   }
 
@@ -417,11 +428,13 @@ export function createPaymentsModule({
   const paymentRepository = new SqlitePaymentRepository(database);
 
   // casos de uso
-  const createPaymentUseCase = new CreatePaymentUseCase(
-    paymentRepository,
+  const createPaymentUseCase = new CreatePaymentUseCase({
+    repository: paymentRepository,
     idGenerator,
-  );
-  const findAllPaymentsUseCase = new FindAllPaymentsUseCase(paymentRepository);
+  });
+  const findAllPaymentsUseCase = new FindAllPaymentsUseCase({
+    repository: paymentRepository,
+  });
 
   // controllers
   const createPaymentController = new CreatePaymentController(

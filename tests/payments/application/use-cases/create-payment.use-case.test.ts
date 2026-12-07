@@ -37,7 +37,7 @@ describe("CreatePaymentUseCase", () => {
   beforeEach(() => {
     repository = new InMemoryPaymentRepository();
     idGenerator = createIdGeneratorStub(ID, OTHER_ID);
-    useCase = new CreatePaymentUseCase(repository, idGenerator);
+    useCase = new CreatePaymentUseCase({ repository, idGenerator });
   });
 
   test("crea un pago nuevo y devuelve la entidad creada", async () => {
@@ -58,7 +58,7 @@ describe("CreatePaymentUseCase", () => {
   test("asigna al pago el id que entrega el generador", async () => {
     const generator = createIdGeneratorStub();
 
-    const payment = await new CreatePaymentUseCase(repository, generator).execute(input);
+    const payment = await new CreatePaymentUseCase({ repository, idGenerator: generator }).execute(input);
 
     expect(payment.id).toBe(ID);
     expect(generator.generate).toHaveBeenCalledTimes(1);
@@ -99,7 +99,10 @@ describe("CreatePaymentUseCase", () => {
     spy.findByReference.mockResolvedValue(existing);
 
     await expect(
-      new CreatePaymentUseCase(spy, createIdGeneratorStub()).execute(input),
+      new CreatePaymentUseCase({
+        repository: spy,
+        idGenerator: createIdGeneratorStub(),
+      }).execute(input),
     ).rejects.toBeInstanceOf(ConflictError);
     expect(spy.save).not.toHaveBeenCalled();
   });
@@ -107,7 +110,10 @@ describe("CreatePaymentUseCase", () => {
   test("consulta el repositorio con la referencia ya normalizada", async () => {
     const spy = createRepositorySpy();
 
-    await new CreatePaymentUseCase(spy, createIdGeneratorStub()).execute({
+    await new CreatePaymentUseCase({
+      repository: spy,
+      idGenerator: createIdGeneratorStub(),
+    }).execute({
       ...input,
       reference: "  PAY-001 ",
     });
@@ -119,7 +125,10 @@ describe("CreatePaymentUseCase", () => {
     const spy = createRepositorySpy();
 
     await expect(
-      new CreatePaymentUseCase(spy, createIdGeneratorStub()).execute({ ...input, amount }),
+      new CreatePaymentUseCase({
+        repository: spy,
+        idGenerator: createIdGeneratorStub(),
+      }).execute({ ...input, amount }),
     ).rejects.toThrow(new ValidationError("El monto debe ser un número mayor a 0"));
     expect(spy.findByReference).not.toHaveBeenCalled();
     expect(spy.save).not.toHaveBeenCalled();
@@ -129,7 +138,10 @@ describe("CreatePaymentUseCase", () => {
     const spy = createRepositorySpy();
 
     await expect(
-      new CreatePaymentUseCase(spy, createIdGeneratorStub()).execute({
+      new CreatePaymentUseCase({
+        repository: spy,
+        idGenerator: createIdGeneratorStub(),
+      }).execute({
         ...input,
         customerId: "cliente-1",
       }),
@@ -141,7 +153,10 @@ describe("CreatePaymentUseCase", () => {
     const spy = createRepositorySpy();
 
     await expect(
-      new CreatePaymentUseCase(spy, createIdGeneratorStub("no-es-uuid")).execute(input),
+      new CreatePaymentUseCase({
+        repository: spy,
+        idGenerator: createIdGeneratorStub("no-es-uuid"),
+      }).execute(input),
     ).rejects.toThrow(new ValidationError("El id debe ser un UUID válido"));
     expect(spy.save).not.toHaveBeenCalled();
   });
@@ -151,7 +166,10 @@ describe("CreatePaymentUseCase", () => {
     spy.save.mockRejectedValue(new ConflictError("La referencia ya está registrada"));
 
     await expect(
-      new CreatePaymentUseCase(spy, createIdGeneratorStub()).execute(input),
+      new CreatePaymentUseCase({
+        repository: spy,
+        idGenerator: createIdGeneratorStub(),
+      }).execute(input),
     ).rejects.toThrow(new ConflictError("La referencia ya está registrada"));
   });
 });

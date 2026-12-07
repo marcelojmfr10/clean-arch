@@ -23,12 +23,16 @@ export function createPaymentsModule({
   const paymentRepository = new SqlitePaymentRepository(database);
 
   // casos de uso
-  const createPaymentUseCase = new CreatePaymentUseCase(
-    paymentRepository,
+  const createPaymentUseCase = new CreatePaymentUseCase({
+    repository: paymentRepository,
     idGenerator,
-  );
-  const findPaymentByIdUseCase = new FindPaymentByIdUseCase(paymentRepository);
-  const findAllPaymentsUseCase = new FindAllPaymentsUseCase(paymentRepository);
+  });
+  const findPaymentByIdUseCase = new FindPaymentByIdUseCase({
+    repository: paymentRepository,
+  });
+  const findAllPaymentsUseCase = new FindAllPaymentsUseCase({
+    repository: paymentRepository,
+  });
 
   // controllers
   const createPaymentController = new CreatePaymentController(

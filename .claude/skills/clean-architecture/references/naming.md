@@ -19,7 +19,7 @@ Las filas sin marca valen para backend y frontend. Las de controller, routes, sc
 | Entidad | `<modulo>/domain/entities/` | `<entidad>.entity.ts` | `payment.entity.ts` | `class Payment`, `interface CreatePaymentData`, `type PaymentStatus` |
 | Interfaz de repositorio | `<modulo>/domain/repositories/` | `<entidad>.repository.ts` | `payment.repository.ts` | `interface PaymentRepository` |
 | Implementación de repositorio | `<modulo>/infrastructure/repositories/` | `<tecnologia>.<entidad>-repository.ts` | `in-memory.payment-repository.ts` | `class InMemoryPaymentRepository` |
-| Caso de uso | `<modulo>/application/use-cases/` | `<accion>.use-case.ts` | `find-payment-by-id.use-case.ts` | `class FindPaymentByIdUseCase` |
+| Caso de uso | `<modulo>/application/use-cases/` | `<accion>.use-case.ts` | `find-payment-by-id.use-case.ts` | `class FindPaymentByIdUseCase`, `interface FindPaymentByIdUseCaseDependencies` |
 | Controller | `<modulo>/presentation/controllers/` | `<accion>.controller.ts` (mismo `<accion>` que su caso de uso) | `create-payment.controller.ts` | `class CreatePaymentController` |
 | Rutas del módulo | `<modulo>/presentation/routes/` | `<entidad>.routes.ts` | `payment.routes.ts` | `function createPaymentsRouter(...)` (nombre del módulo en plural) |
 | Schema de entrada | `<modulo>/presentation/schemas/` | `<accion>.schema.ts` | `create-payment.schema.ts` | `const createPaymentSchema`, `type CreatePaymentInput` |
@@ -61,6 +61,7 @@ presentation/schemas/create-payment.schema.ts      → createPaymentSchema / Cre
 | Datos de creación de la entidad | `Create<Entidad>Data` | `CreatePaymentData` |
 | Valores permitidos | `const <entidad><Campos> = [...] as const` + `type <Entidad><Campo>` | `paymentStatuses` / `PaymentStatus` |
 | Normalizadores estáticos | `normalized<Campo>` | `Payment.normalizedId`, `User.normalizedEmail` |
+| Dependencias de un caso de uso | `<Accion>UseCaseDependencies` | `CreatePaymentUseCaseDependencies` |
 | Campo del repositorio en un caso de uso | `repository` | `private readonly repository: PaymentRepository` |
 | Campo del caso de uso en un controller | `<accion>UseCase` en camelCase | `createPaymentUseCase` |
 | Métodos de repositorio | términos del negocio | `findById`, `findByReference`, `findByEmail`, `findAll`, `save` |

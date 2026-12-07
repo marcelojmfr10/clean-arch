@@ -12,7 +12,7 @@ describe("FindAllProductsUseCase", () => {
 
   beforeEach(() => {
     repository = new InMemoryProductRepository();
-    useCase = new FindAllProductsUseCase(repository);
+    useCase = new FindAllProductsUseCase({ repository });
   });
 
   test("devuelve una lista vacía cuando no hay productos", async () => {
